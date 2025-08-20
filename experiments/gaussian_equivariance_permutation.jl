@@ -41,7 +41,6 @@ f_sample_data = data -> sample_data(data,ARG_s,ARG_d,Px)
 output_name = dir_out * "gauss_perm_S$(ARG_d)_N$(N)_B$(B)_n$(ARG_n)_s$(ARG_s)"
 output_file = open(output_name*".txt", "w")
 results = []
-push!(results, run_tests(output_file, "indep", tests, f_sample_data=f_sample_data, n=ARG_n, dx=ARG_d, dy=ARG_d, seed=seed))
 push!(results, run_tests(output_file, "reuse", tests, f_sample_data=f_sample_data, n=ARG_n, dx=ARG_d, dy=ARG_d, seed=seed, same_ref=true))
 df = hcat(results...)
 CSV.write(output_name*".csv", df)

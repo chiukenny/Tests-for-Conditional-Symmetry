@@ -6,6 +6,7 @@ Random.seed!(seed)
 # Experiment parameters
 n = 100
 d = 4
+B = 1000
 
 # Create group object
 G = Group(f_transform=lorentz_transform, f_transform_Y=lorentz_transform, f_inv_transform_Y=lorentz_inv_transform,
@@ -44,8 +45,6 @@ sample_data_H1 = data -> sample_data(data,true)
 output_name = dir_out * "TQT_N$(N)_n$(n)_B$(B)"
 output_file = open(output_name*".txt", "w")
 results = []
-push!(results, run_tests(output_file, "indep_H0", tests, dx=d, dy=d, f_sample_data=sample_data, seed=seed))
-push!(results, run_tests(output_file, "indep_H1", tests, dx=d, dy=d, f_sample_data=sample_data_H1, seed=seed))
 push!(results, run_tests(output_file, "reuse_H0", tests, dx=d, dy=d, f_sample_data=sample_data, seed=seed, same_ref=true))
 push!(results, run_tests(output_file, "reuse_H1", tests, dx=d, dy=d, f_sample_data=sample_data_H1, seed=seed, same_ref=true))
 df = hcat(results...)

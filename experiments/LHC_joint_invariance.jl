@@ -5,6 +5,7 @@ Random.seed!(seed)
 
 # Set experimental parameters
 n = 25
+B = 1000
 
 # Create group objects
 G = Group(f_sample=rand_θ1_θ2, f_transform=rotate_θ1_θ2, f_max_inv=max_inv_θ1_θ2)
@@ -56,9 +57,6 @@ end
 output_name = dir_out * "LHC_invariance_N$(N)_n$(n)_B$(B)"
 output_file = open(output_name*".txt", "w")
 results = []
-push!(results, run_tests(output_file, "indep_H0", tests, f_sample_data=sample_data, seed=seed))
-push!(results, run_tests(output_file, "indep_H1_ind", tests_ind, f_sample_data=sample_data, seed=seed))
-push!(results, run_tests(output_file, "indep_H1_SO4", tests_SO4, f_sample_data=sample_data, seed=seed))
 push!(results, run_tests(output_file, "reuse_H0", tests, f_sample_data=sample_data, seed=seed, same_ref=true))
 push!(results, run_tests(output_file, "reuse_H1_ind", tests_ind, f_sample_data=sample_data, seed=seed, same_ref=true))
 push!(results, run_tests(output_file, "reuse_H1_SO4", tests_SO4, f_sample_data=sample_data, seed=seed, same_ref=true))

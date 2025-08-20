@@ -133,7 +133,6 @@ results = []
 
 # Test for conditional invariance prior to training
 println("[$(Dates.format(now(),GV_DT))] Testing model (0/$(N_tests))")
-push!(results, run_tests(output_file, "indep_e0", tests, dy=dy, f_sample_data=f_sample_data, seed=seed))
 push!(results, run_tests(output_file, "reuse_e0", tests, dy=dy, f_sample_data=f_sample_data, seed=seed, same_ref=true))
 
 # Train the model
@@ -165,7 +164,6 @@ for e in 1:N_tests
 
     # Test for conditional invariance
     println("[$(Dates.format(now(),GV_DT))] Testing model ($(e)/$(N_tests))")
-    push!(results, run_tests(output_file, "indep_e$(e)", tests, dy=dy, f_sample_data=f_sample_data, seed=seed))
     push!(results, run_tests(output_file, "reuse_e$(e)", tests, dy=dy, f_sample_data=f_sample_data, seed=seed, same_ref=true))
 end
 

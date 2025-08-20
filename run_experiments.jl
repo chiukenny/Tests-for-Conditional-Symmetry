@@ -56,25 +56,48 @@ include(dir_src * "experiment_helpers.jl")              # Experiment helper func
 ARG_script = ARGS[1]
 
 # Synthetic experiment: changing covariance + isolated non-equivariance
-#      Args: [sample size n] [covariance p] [dimension d]
+#      Args: [sample size n] [covariance p] [dimension d] [randomizations B]
 if ARG_script=="gaussian_equivariance_covariance.jl" || ARG_script=="gaussian_nonequivariance_covariance.jl"
     ARG_n = parse(Int, ARGS[2])
     ARG_p = parse(Float64, ARGS[3])
     ARG_d = parse(Int, ARGS[4])
-    println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) with n=$(ARG_n), p=$(ARG_p), and d=$(ARG_d)")
+    ARG_B = parse(Int, ARGS[5])
+    println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) with n=$(ARG_n), p=$(ARG_p), d=$(ARG_d), B=$(ARG_B)")
     
 # Synthetic experiment: approximate versus exact conditional sampling
-#      Args: [sample size n] [covariance p] [dimension d]
+#      Args: [sample size n] [covariance p] [dimension d] [approximate sampling? apx] [deterministic inversion? det]
 elseif ARG_script == "gaussian_equivariance_truth.jl"
     ARG_n = parse(Int, ARGS[2])
     ARG_p = parse(Float64, ARGS[3])
     ARG_d = parse(Int, ARGS[4])
-    ARG_exp = ARGS[5]
-    if ARG_exp == "truth"
-        println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) (truth) with n=$(ARG_n), p=$(ARG_p), and d=$(ARG_d)")
-    else
-        println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) with n=$(ARG_n), p=$(ARG_p), and d=$(ARG_d)")
-    end
+    ARG_apx = ARGS[5]
+    ARG_det = parse(Bool, ARGS[6])
+    println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) with n=$(ARG_n), p=$(ARG_p), d=$(ARG_d), exp=$(ARG_exp), det=$(ARG_det)")
+    
+# Synthetic experiment: evaluate computation time
+#      Args: [randomizations B] [deterministic inversion? det] [reuse comparison sample? reuse]
+elseif ARG_script=="gaussian_equivariance_computation.jl"
+    ARG_B = parse(Int, ARGS[2])
+    ARG_d = parse(Int, ARGS[3])
+    ARG_det = parse(Bool, ARGS[4])
+    ARG_reuse = parse(Bool, ARGS[5])
+    println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) with B=$(ARG_B), d=$(ARG_d), det=$(ARG_det), reuse=$(ARG_reuse)")
+    
+# Synthetic experiment: bandwidth effect
+#      Args: [sample size n] [covariance p] [dimension d] [bandwidth scale s]
+elseif ARG_script=="gaussian_equivariance_bandwidth.jl"
+    ARG_n = parse(Int, ARGS[2])
+    ARG_p = parse(Float64, ARGS[3])
+    ARG_d = parse(Int, ARGS[4])
+    ARG_s = parse(Float64, ARGS[5])
+    println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) with n=$(ARG_n), p=$(ARG_p), d=$(ARG_d), and s=$(ARG_s)")
+    
+# Synthetic experiment: estimating risks
+#      Args: [covariance p] [dimension d]
+elseif ARG_script=="gaussian_equivariance_risks.jl"
+    ARG_p = parse(Float64, ARGS[2])
+    ARG_d = parse(Int, ARGS[3])
+    println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) with p=$(ARG_p) and d=$(ARG_d)")
     
 # Synthetic experiment: permutation
 #      Args: [sample size n] [shift s] [dimension d]
@@ -83,14 +106,6 @@ elseif ARG_script == "gaussian_equivariance_permutation.jl"
     ARG_s = parse(Float64, ARGS[3])
     ARG_d = parse(Int, ARGS[4])
     println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) with n=$(ARG_n), s=$(ARG_s), and d=$(ARG_d)")
-    
-# Synthetic experiment: number of randomizations
-#      Args: [sample size n] [covariance p] [randomizations B]
-elseif ARG_script == "gaussian_equivariance_resamples.jl"
-    ARG_n = parse(Int, ARGS[2])
-    ARG_p = parse(Float64, ARGS[3])
-    ARG_B = parse(Int, ARGS[4])
-    println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) with n=$(ARG_n) and p=$(ARG_p)")
     
 # Synthetic experiment: non-equivariance in mean
 #      Args: [proportion p] [shift s] [sample size n]
@@ -106,13 +121,6 @@ elseif ARG_script == "MNIST_conditional_invariance.jl"
     ARG_aug = parse(Bool, ARGS[2])
     ARG_9 = parse(Bool, ARGS[3])
     println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) with aug=$(ARG_aug) and keep_9=$(ARG_9)")
-    
-# Invariance experiment
-#      Args: [sample size n] [proportion p]
-elseif ARG_script == "invariance.jl"
-    ARG_n = parse(Int, ARGS[2])
-    ARG_p = parse(Float64, ARGS[3])
-    println("[$(Dates.format(now(),GV_DT))] Running $(ARG_script) with n=$(ARG_n) and p=$(ARG_p)")
     
 # Other experiments with no arguments (LHC, Lorentz)
 else

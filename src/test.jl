@@ -18,7 +18,6 @@ mutable struct Data
     y::Matrix{Float64}  # Y data
     # Useful precomputed statistics
     #     Note: this assumes that a sample is only used to test a particular G
-    ρx::Matrix{Float64}             # Saved orbit representatives for reuse
     g::Vector{Any}                  # Saved G distribution for reuse
     τy::Matrix{Float64}             # Saved τY data for reuse
     M::Matrix{Float64}              # Saved maximal invariant for reuse
@@ -26,14 +25,14 @@ mutable struct Data
     y_norm::Vector{Float64}         # Saved Y norms for reuse (Note: only works with rotations)
     images::AbstractArray{<:Any}    # Saved images for resampling
     function Data(n::Integer; x=Matrix{Float64}(undef,0,0), y=Matrix{Float64}(undef,0,0),
-                              ρx=Matrix{Float64}(undef,0,0), g=[], τy=Matrix{Float64}(undef,0,0), M=Matrix{Float64}(undef,0,0),
+                              g=[], τy=Matrix{Float64}(undef,0,0), M=Matrix{Float64}(undef,0,0),
                               probs=[], y_norm=Vector{Float64}(undef,0), images=Array{Float32}(undef,0,0,0))
-        return new(n, x, y, ρx, g, τy, M, probs, y_norm, images)
+        return new(n, x, y, g, τy, M, probs, y_norm, images)
     end
 end
 
 # Lazily pre-computes useful statistics (only called when needed)
-function initialize(data::Data, G::Group, stat::Symbol)
+function initialize(data::Data, G::Group, stat::Symbol, scale::Float64=1.)
     if stat==:M || stat==:probs
         initialize_M(data, G)
     end
@@ -44,7 +43,7 @@ function initialize(data::Data, G::Group, stat::Symbol)
         initialize_τy(data, G)
     end
     if stat == :probs
-        initialize_probs(data)
+        initialize_probs(data, scale)
     end
     if stat == :y_norm
         initialize_y_norm(data)
@@ -71,13 +70,14 @@ function initialize_τy(data::Data, G::Group)
         end
     end
 end
-function initialize_probs(data::Data)
+# Note: scale argument here is only for experiment purposes
+function initialize_probs(data::Data, scale::Float64)
     if length(data.probs) == 0
         M = data.M
         n = data.n
         dM = size(M, 1)
         # https://en.wikipedia.org/wiki/Multivariate_kernel_density_estimation#Rule_of_thumb
-        σ2_inv = 1 ./ var(M,dims=2)
+        σ2_inv = 1 ./ (var(M,dims=2) * scale^2)
         H = (1 / ((4/(dM+2))^(1/(dM+4)) * n^(-1/(dM+4)))^2) * σ2_inv
         K_M = Matrix{Float64}(undef, n, n)
         @inbounds @threads for (i,j) in UpperTriangularIndices(Int(n))
@@ -102,13 +102,12 @@ end
 
 # Cleans the data object
 function clean_data(data::Data)
-    data.ρx = Matrix{Float64}(undef, 0, 0)
     data.g = []
     data.τy = Matrix{Float64}(undef, 0, 0)
     data.M = Matrix{Float64}(undef, 0, 0)
     data.probs = []
-    data.y_norm = y_norm=Vector{Float64}(undef, 0)
-    data.images = images=Array{Float32}(undef,0,0,0)
+    data.y_norm = Vector{Float64}(undef, 0)
+    data.images = Array{Float32}(undef,0,0,0)
 end
 
 

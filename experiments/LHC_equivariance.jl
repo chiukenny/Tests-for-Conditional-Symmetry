@@ -4,8 +4,9 @@
 Random.seed!(seed)
 
 # Set experimental parameters
-n = 100
+n = 25
 d = 2
+B = 1000
 
 # Create group object
 G = Group(f_transform=rotate_2D, f_inv_transform=inv_rotate_2D, f_transform_Y=rotate_2D, f_inv_transform_Y=inv_rotate_2D,
@@ -34,7 +35,9 @@ function sample_data(data::Data, H1::Bool=false, lhc::AbstractMatrix{Float64}=LH
     copy!(data.x, @views xy[1:2,:])
     copy!(data.y, @views xy[3:4,:])
     if H1
-        data.y = data.y[:,randperm(data.n)]
+        @threads for i in 1:data.n
+            data.y[1,i] = data.y[1,i] < 0 ? -data.y[1,i] : data.y[1,i]
+        end
     end
 end
 sample_data_H1 = data -> sample_data(data,true)
@@ -43,8 +46,6 @@ sample_data_H1 = data -> sample_data(data,true)
 output_name = dir_out * "LHC_equiv_rot_N$(N)_n$(n)_B$(B)"
 output_file = open(output_name*".txt", "w")
 results = []
-push!(results, run_tests(output_file, "indep_H0", tests, dx=d, dy=d, f_sample_data=sample_data, seed=seed))
-push!(results, run_tests(output_file, "indep_H1", tests, dx=d, dy=d, f_sample_data=sample_data_H1, seed=seed))
 push!(results, run_tests(output_file, "reuse_H0", tests, dx=d, dy=d, f_sample_data=sample_data, seed=seed, same_ref=true))
 push!(results, run_tests(output_file, "reuse_H1", tests, dx=d, dy=d, f_sample_data=sample_data_H1, seed=seed, same_ref=true))
 df = hcat(results...)

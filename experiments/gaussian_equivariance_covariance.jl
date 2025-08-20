@@ -3,12 +3,15 @@
 
 Random.seed!(seed)
 
+# Set experimental parameters
+n = ARG_n
+
 # Create group object
 G = Group(f_transform=rotate_d, f_inv_transform=inv_rotate_d, f_transform_Y=rotate_d, f_inv_transform_Y=inv_rotate_d,
           f_max_inv=max_inv_rotate, f_rep_inv=rep_inv_rotate)
 
 # Create resampler object
-RS = EquivariantResampler(B, G)
+RS = EquivariantResampler(ARG_B, G)
 
 # Initialize tests
 tests = [
@@ -35,11 +38,11 @@ end
 f_sample_data = data -> sample_data(data,Px,sqrtΣy)
 
 # Run experiment
-output_name = dir_out * "gauss_cov_SO$(ARG_d)_N$(N)_B$(B)_n$(ARG_n)_p$(ARG_p)"
+output_name = dir_out * "gauss_cov_SO$(ARG_d)_N$(N)_B$(ARG_B)_n$(ARG_n)_p$(ARG_p)"
 output_file = open(output_name*".txt", "w")
 results = []
-push!(results, run_tests(output_file, "indep", tests, f_sample_data=f_sample_data, n=ARG_n, dx=ARG_d, dy=ARG_d, seed=seed))
-push!(results, run_tests(output_file, "reuse", tests, f_sample_data=f_sample_data, n=ARG_n, dx=ARG_d, dy=ARG_d, seed=seed, same_ref=true))
+push!(results, run_tests(output_file, "indep", tests, f_sample_data=f_sample_data, dx=ARG_d, dy=ARG_d, seed=seed))
+push!(results, run_tests(output_file, "reuse", tests, f_sample_data=f_sample_data, dx=ARG_d, dy=ARG_d, seed=seed, same_ref=true))
 df = hcat(results...)
 CSV.write(output_name*".csv", df)
 close(output_file)

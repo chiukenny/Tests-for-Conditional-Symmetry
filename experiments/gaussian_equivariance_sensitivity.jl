@@ -39,7 +39,6 @@ f_sample_data = data -> sample_data(data,ARG_p,ARG_s,d,Px)
 output_name = dir_out * "gauss_sens_SO$(d)_N$(N)_B$(B)_p$(ARG_p)_s$(ARG_s)_n$(ARG_n)"
 output_file = open(output_name*".txt", "w")
 results = []
-push!(results, run_tests(output_file, "indep", tests, f_sample_data=f_sample_data, n=ARG_n, dx=d, dy=d, seed=seed))
 push!(results, run_tests(output_file, "reuse", tests, f_sample_data=f_sample_data, n=ARG_n, dx=d, dy=d, seed=seed, same_ref=true))
 df = hcat(results...)
 CSV.write(output_name*".csv", df)

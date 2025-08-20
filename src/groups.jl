@@ -157,6 +157,24 @@ function rep_inv_rotate(x::AbstractVector{Float64})
     R2[2:end,2:end] = rand_rotation(d-1)
     return R1 * R2
 end
+# Computes a deterministic rotation representative inversion
+function rep_inv_rotate_det(x::AbstractVector{Float64})
+    d = length(x)
+    
+    # https://math.stackexchange.com/questions/598750/finding-the-rotation-matrix-in-n-dimensions
+    uv = Matrix{Float64}(undef, d, 2)
+    uv[1,1] = 1
+    uv[2:end,1] .= 0
+    uv[:,2] = x
+    uv[1,2] = 0
+    uv[:,2] /= @views sqrt(sum(abs2, uv[:,2]))
+    
+    θ = acos(x[1] / sqrt(sum(abs2,x)))
+    Rxy = RotMatrix(θ)
+    R = @views I(d) - uv[:,2]*uv[:,2]' + uv*Rxy*uv'
+    R[1,1] -= 1
+    return R
+end
 
 ## SO(2) x SO(2)
 # f_sample

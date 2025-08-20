@@ -41,7 +41,7 @@ include(dir_src * "groups.jl")            # Groups and related functions
 # -------------------------------------------
 
 default(fontfamily="Computer Modern", framestyle=:box, label=nothing, grid=false, legend=:none,
-        linewidth=3, titlefontsize=8, guidefontsize=8, tickfontsize=6, legendfontsize=6,
+        linewidth=2, titlefontsize=8, guidefontsize=8, tickfontsize=6, legendfontsize=6,
         margin=0mm, dpi=300)
 
 # Set default palette to be CVD-friendly
@@ -75,10 +75,12 @@ end
 ep = plot(framestyle=:none, ticks=[])
 
 # Tests
-all_tests = [iGV_BS_FS, iGV_BS_SK, rGV_BS_FS, rGV_BS_SK, iGV_RN_FS, iGV_RN_SK,rGV_RN_FS, rGV_RN_SK]
+all_tests = [iGV_BS_FS, iGV_BS_SK, rGV_BS_FS, rGV_BS_SK, iGV_RN_FS, iGV_RN_SK, rGV_RN_FS, rGV_RN_SK]
 all_tests_i = [iGV_BS_FS, iGV_BS_SK, iGV_RN_FS, iGV_RN_SK]
 all_tests_r = [rGV_BS_FS, rGV_BS_SK, rGV_RN_FS, rGV_RN_SK]
+crts = [rGV_RN_FS, rGV_RN_SK]
 test_labs = [GV_BS_FS, GV_BS_SK, GV_RN_FS, GV_RN_SK]
+crts_lab = [GV_RN_FS, GV_RN_SK]
 
 # Default legend
 n_labs = 4
@@ -106,9 +108,28 @@ function plot_rej_rate(means::AbstractMatrix{Float64}, sds::AbstractMatrix{Float
     p = plot(xlab=xlab, ylab=ylab, xlims=(minimum(x),maximum(x)), ylims=ylims, grid=true, title=title, xrotation=xrotation)
     @views @inbounds for test in tests
         i = findall(x->x==test, all_tests)[1]
-        plot!(x, means[i,:], linecolor=colsDict[test], linealpha=0.7, label=test)
+        plot!(x, means[i,:], linecolor=colsDict[test], linealpha=0.75, label=test)
         plot!(x, max.(0,means[i,:].-sds[i,:]), fillrange=min.(1,means[i,:].+sds[i,:]),
-              label=:none, fillalpha=0.2, linealpha=0, fillcolor=colsDict[test])
+              label=:none, fillalpha=0.3, linealpha=0, fillcolor=colsDict[test])
+    end
+    if !pl_xticks
+        plot!(xticks = (xticks(p)[1][1],""))
+    end
+    if !pl_yticks
+        plot!(yticks = (yticks(p)[1][1],""))
+    end
+    return p
+end
+# For plotting both independent and reused comparison sets in a single plot
+function plot_rej_rate_all(means::AbstractMatrix{Float64}, sds::AbstractMatrix{Float64},
+                           tests::AbstractVector{String}, x::AbstractVector{<:Number};
+                           title="", xlab="", ylab="", ylims=(0,1), pl_xticks=false, pl_yticks=false, all_tests=all_tests)
+    p = plot(xlab=xlab, ylab=ylab, xlims=(minimum(x),maximum(x)), ylims=ylims, grid=true, title=title)
+    @views @inbounds for test in tests
+        i = findall(x->x==test, all_tests)[1]
+        alpha = startswith(test,"reuse_") ? 0.5 : 0.75
+        style = startswith(test,"reuse_") ? :dot : :solid
+        plot!(x, means[i,:], linecolor=colsDict[test], linealpha=alpha, linestyle=style, label=test)
     end
     if !pl_xticks
         plot!(xticks = (xticks(p)[1][1],""))
@@ -120,14 +141,15 @@ function plot_rej_rate(means::AbstractMatrix{Float64}, sds::AbstractMatrix{Float
 end
 
 # Plots p-value distribution
-function hist(df::DataFrame, test::String, ylab=""; bins=10, bw=0.1, x_ticks=[0,0.5,1], title="", last_row=false)
-    x = df[:, Regex(test*"_p\$")][!,1]
+function hist(df::DataFrame, test::String, ylab="", col::String="_p\$"; bins=10, bw=0.1,
+              x_ticks=[0,0.5,1], y_ticks=[], show_x=true, show_y=false, title="", yl=0)
+    x = df[:, Regex(test*col)][!,1]
     xx = vcat(x, collect(minimum(x_ticks):maximum(x_ticks))./bins)  # Visual hack to force all bins to show
-    xt = last_row ? [x_ticks[i]==0 ? "0" : rstrip(string(x_ticks[i]),['0','.']) for i in 1:length(x_ticks)] : []
+    xt = show_x ? [x_ticks[i]==0 ? "0" : rstrip(string(x_ticks[i]),['0','.']) for i in 1:length(x_ticks)] : []
+    yt = show_y ? y_ticks : []
     p = histogram(xx, bins=bins, fillcolor=colsDict[test], linecolor=colsDict[test], lw=1, bar_width=bw,
-                  xticks=(x_ticks,xt), xlims=[minimum(x_ticks),maximum(x_ticks)], ylab=ylab, yticks=[], title=title)
-    yl = ylims(p)
-    ylims!(0, yl[2])
+                  xticks=(x_ticks,xt), xlims=[minimum(x_ticks),maximum(x_ticks)], ylab=ylab, yticks=(y_ticks,yt), title=title)
+    ylims!(0, yl==0 ? ylims(p)[2] : yl)
     return p
 end
 
@@ -273,6 +295,7 @@ println("Created $(fig1_name)")
 # Equivariance figure
 # -------------------
 
+G = Group(f_sample=rand_θ, f_transform=rotate_2D)
 n = 100
 x = [0 0 -1.; 1. -1. 0]
 p_x = copy(x)
@@ -312,7 +335,7 @@ for i in 1:n
     τy3[:,i] = rotate_2D(y3[:,i], float(π))
 end
 p2 = plot(circle(0,0,1), seriestype=[:shape], lw=1, fillalpha=0, linealpha=0.04, linecolor=:black,
-          title=L"\tau(x)_*P_{Y|X}(\:\bullet\mid x)")
+          title=L"P_{Y|X}(\psi^\circ(x)^{-1}\bullet\mid x)")
 plot!(circle(0,0,2.25), seriestype=[:shape], lw=1, fillalpha=0, linealpha=0.04, linecolor=:black)
 hline!([0], color=:black, linealpha=0.1, linewidth=1)
 vline!([0], color=:black, linealpha=0.1, linewidth=1)
@@ -398,12 +421,13 @@ end
 figs = Matrix{Any}(undef, n_p, n_d)
 @views @inbounds for i in 1:n_d
     for j in 1:n_p
-        xticks = i==n_d
-        yticks = j==1
+        pl_xticks = i==n_d
+        pl_yticks = j==1 || j==2
         ylab = j==1 ? L"d=%$(ds[i])" : ""
         title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
-        figs[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, ns,
-                                  ylab=ylab, title=title, pl_xticks=xticks, pl_yticks=yticks)
+        ylims = j==1 ? (0,0.05) : (0,1)
+        figs[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, ns, ylab=ylab, ylims=ylims,
+                                  title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks, all_tests=all_tests_r)
     end
 end
 p_xlab = shared_xlab(L"n", top_margin=0mm)
@@ -418,12 +442,13 @@ println("Created $(fig_name)")
 
 @views @inbounds for i in 1:n_d
     for j in 1:n_p
-        xticks = i==n_d
-        yticks = j==1
+        pl_xticks = i==n_d
+        pl_yticks = j==1 || j==2
         ylab = j==1 ? L"d=%$(ds[i])" : ""
         title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        ylims = j==1 ? (0,0.05) : (0,1)
         figs[j,i] = plot_rej_rate_all(means[:,:,j,i], sds[:,:,j,i], all_tests, ns,
-                                      ylab=ylab, title=title, pl_xticks=xticks, pl_yticks=yticks)
+                                      ylab=ylab, ylims=ylims, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
     end
 end
 p_xlab = shared_xlab(L"n", top_margin=0mm)
@@ -469,12 +494,12 @@ end
 figs = Matrix{Any}(undef, n_p, n_d)
 @views @inbounds for i in 1:n_d
     for j in 1:n_p
-        xticks = i==n_d
-        yticks = j==1
+        pl_xticks = i==n_d
+        pl_yticks = j==1
         ylab = j==1 ? L"d=%$(ds[i])" : ""
         title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
-        figs[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, ns,
-                                  ylab=ylab, title=title, pl_xticks=xticks, pl_yticks=yticks)
+        figs[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, ns, ylab=ylab,
+                                  title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks, all_tests=all_tests_r)
     end
 end
 p_xlab = shared_xlab(L"n", top_margin=0mm)
@@ -484,26 +509,6 @@ fig = plot(p_ylab, leg,
                    figs...,
                    p_xlab, layout=l, size=(500,325))
 fig_name = dir_plt * "gauss_nonequiv_cov.pdf"
-savefig(fig, fig_name)
-println("Created $(fig_name)")
-
-@views @inbounds for i in 1:n_d
-    for j in 1:n_p
-        xticks = i==n_d
-        yticks = j==1
-        ylab = j==1 ? L"d=%$(ds[i])" : ""
-        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
-        figs[j,i] = plot_rej_rate_all(means[:,:,j,i], sds[:,:,j,i], all_tests, ns,
-                                      ylab=ylab, title=title, pl_xticks=xticks, pl_yticks=yticks)
-    end
-end
-p_xlab = shared_xlab(L"n", top_margin=0mm)
-p_ylab = shared_ylab("Reject rate", right_margin=4.5mm)
-l = @layout [c{0.0001w} [a{0.03h} ; grid(n_d,n_p) ; b{0.03h}]]
-fig = plot(p_ylab, leg,
-                   figs...,
-                   p_xlab, layout=l, size=(500,325))
-fig_name = dir_plt * "gauss_nonequiv_cov_all.pdf"
 savefig(fig, fig_name)
 println("Created $(fig_name)")
 
@@ -526,30 +531,35 @@ n_d = length(ds)
 es = ["", "_truth"]
 n_e = length(es)
 
+rs = ["_rand", "_det"]
+n_r = length(rs)
+
 # Read experiment results
-n_tests = length(all_tests)
-means = Array{Float64}(undef, n_tests, n_n, n_p, n_d, n_e)
-sds = Array{Float64}(undef, n_tests, n_n, n_p, n_d, n_e)
-@views @inbounds @threads for e in 1:n_e
-    for i in 1:n_d
-        for j in 1:n_p
-            for k in 1:n_n
-                pvals = CSV.read(dir_out*"gauss_truth$(es[e])_N1000_B100_n$(ns[k])_p$(ps[j])_d$(ds[i]).csv", DataFrame)
-                compute_rej_rate(pvals, all_tests, means[:,k,j,i,e], sds[:,k,j,i,e])
+n_tests = length(all_tests_r)
+means = Array{Float64}(undef, n_tests, n_n, n_p, n_d, n_e, n_r)
+sds = Array{Float64}(undef, n_tests, n_n, n_p, n_d, n_e, n_r)
+@views @inbounds @threads for r in 1:n_r
+    for e in 1:n_e
+        for i in 1:n_d
+            for j in 1:n_p
+                for k in 1:n_n
+                    pvals = CSV.read(dir_out*"gauss_truth$(es[e])$(rs[r])_N1000_B100_n$(ns[k])_p$(ps[j])_d$(ds[i]).csv", DataFrame)
+                    compute_rej_rate(pvals, all_tests_r, means[:,k,j,i,e,r], sds[:,k,j,i,e,r])
+                end
             end
         end
     end
 end
 
 # Make plots
-function plot_truth(means::AbstractArray{Float64}, sds::AbstractArray{Float64},
-                    tests::AbstractVector{String}, x::AbstractVector{<:Number};
-                    title="", xlab="", ylab="", ylims=(0,1), pl_xticks=false, pl_yticks=false, all_tests=all_tests)
+function plot_comparison(means::AbstractArray{Float64}, sds::AbstractArray{Float64},
+                         tests::AbstractVector{String}, x::AbstractVector{<:Number};
+                         title="", xlab="", ylab="", ylims=(0,1), pl_xticks=false, pl_yticks=false, all_tests=all_tests_r)
     p = plot(xlab=xlab, ylab=ylab, xlims=(minimum(x),maximum(x)), ylims=ylims, grid=true, title=title)
     @views @inbounds for test in tests
         i = findall(x->x==test, all_tests)[1]
-        plot!(x, means[i,:,2], linecolor=colsDict[test], linealpha=1, linewidth=2, linestyle=:dot, label=test)
-        plot!(x, means[i,:,1], linecolor=colsDict[test], linealpha=0.5, linewidth=2, label=test)
+        plot!(x, means[i,:,2], linecolor=colsDict[test], linealpha=1, linestyle=:dot, label=test)
+        plot!(x, means[i,:,1], linecolor=colsDict[test], linealpha=0.5, label=test)
     end
     if !pl_xticks
         plot!(xticks = (xticks(p)[1][1],""))
@@ -559,99 +569,272 @@ function plot_truth(means::AbstractArray{Float64}, sds::AbstractArray{Float64},
     end
     return p
 end
-figsr = Matrix{Any}(undef, n_p, n_d)
-figsi = Matrix{Any}(undef, n_p, n_d)
+
+# Plot 1: truth versus approximate sampling
+figsrr = Matrix{Any}(undef, n_p, n_d)
 @views @inbounds for i in 1:n_d
     for j in 1:n_p
-        xticks = i==n_d
-        yticks = j==1
+        pl_xticks = i==n_d
+        pl_yticks = j==1 || j==2
         ylab = j==1 ? L"d=%$(ds[i])" : ""
         title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
-        figsr[j,i] = plot_truth(means[:,:,j,i,:], sds[:,:,j,i,:], all_tests_r, ns,
-                                ylab=ylab, title=title, pl_xticks=xticks, pl_yticks=yticks)
-        figsi[j,i] = plot_truth(means[:,:,j,i,:], sds[:,:,j,i,:], all_tests_i, ns,
-                                ylab=ylab, title=title, pl_xticks=xticks, pl_yticks=yticks)
+        ylims = j==1 ? (0,0.08) : (0,1)
+        figsrr[j,i] = plot_comparison(means[:,:,j,i,:,1], sds[:,:,j,i,:,1], all_tests_r, ns,
+                                      ylab=ylab, ylims=ylims, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
     end
 end
 p_xlab = shared_xlab(L"n", top_margin=0mm)
 p_ylab = shared_ylab("Reject rate", right_margin=4.5mm)
 l = @layout [c{0.0001w} [a{0.03h} ; grid(n_d,n_p) ; b{0.03h}]]
-figr = plot(p_ylab, leg,
-                    figsr...,
-                    p_xlab, layout=l, size=(600,325))
-figr_name = dir_plt * "gauss_equiv_truth_reuse.pdf"
-savefig(figr, figr_name)
-println("Created $(figr_name)")
+figrr = plot(p_ylab, leg,
+                     figsrr...,
+                     p_xlab, layout=l, size=(600,325))
+figrr_name = dir_plt * "gauss_equiv_truth_reuse_rand.pdf"
+savefig(figrr, figrr_name)
+println("Created $(figrr_name)")
 
+# Plot 2: inversion kernel versus deterministic inversion
+figsrd = Matrix{Any}(undef, n_p, n_d)
+@views @inbounds for i in 1:n_d
+    for j in 1:n_p
+        pl_xticks = i==n_d
+        pl_yticks = j==1 || j==2
+        ylab = j==1 ? L"d=%$(ds[i])" : ""
+        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        ylims = j==1 ? (0,0.08) : (0,1)
+        figsrd[j,i] = plot_comparison(means[:,:,j,i,1,:], sds[:,:,j,i,1,:], all_tests_r, ns,
+                                      ylab=ylab, ylims=ylims, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
+    end
+end
 p_xlab = shared_xlab(L"n", top_margin=0mm)
 p_ylab = shared_ylab("Reject rate", right_margin=4.5mm)
 l = @layout [c{0.0001w} [a{0.03h} ; grid(n_d,n_p) ; b{0.03h}]]
-figi = plot(p_ylab, leg,
-                    figsi...,
-                    p_xlab, layout=l, size=(600,325))
-figi_name = dir_plt * "gauss_equiv_truth_indep.pdf"
-savefig(figi, figi_name)
-println("Created $(figi_name)")
+figrd = plot(p_ylab, leg,
+                     figsrd...,
+                     p_xlab, layout=l, size=(600,325))
+figrd_name = dir_plt * "gauss_equiv_truth_reuse_det.pdf"
+savefig(figrd, figrd_name)
+println("Created $(figrd_name)")
 
 # p-value plots
 n_tests = length(test_labs)
-figsi = Matrix{Any}(undef, n_p, n_tests)
-figsr = Matrix{Any}(undef, n_p, n_tests)
-figsi_t = Matrix{Any}(undef, n_p, n_tests)
-figsr_t = Matrix{Any}(undef, n_p, n_tests)
+figsrr = Matrix{Any}(undef, n_p, n_tests)
+figsrr_t = Matrix{Any}(undef, n_p, n_tests)
+figsrd = Matrix{Any}(undef, n_p, n_tests)
+figsrd_t = Matrix{Any}(undef, n_p, n_tests)
 @views @inbounds @threads for i in 1:n_p
-    pvals = CSV.read(dir_out*"gauss_truth_N1000_B100_n250_p$(ps[i])_d3.csv", DataFrame)
+    pvals = CSV.read(dir_out*"gauss_truth_rand_N1000_B100_n250_p$(ps[i])_d3.csv", DataFrame)
     for j in 1:n_tests
-        last_row = j==n_tests
+        show_x = j==n_tests
         title = j==1 ? L"p=%$(min(ps[i],0.99))" : ""
         ylab = i==1 ? test_labs[j] : ""
-        figsi[i,j] = hist(pvals, all_tests_i[j], ylab, title=title, last_row=last_row)
-        figsr[i,j] = hist(pvals, all_tests_r[j], ylab, title=title, last_row=last_row)
+        figsrr[i,j] = hist(pvals, all_tests_r[j], ylab, title=title, show_x=show_x)
     end
-    pvals = CSV.read(dir_out*"gauss_truth_truth_N1000_B100_n250_p$(ps[i])_d3.csv", DataFrame)
+    pvals = CSV.read(dir_out*"gauss_truth_truth_rand_N1000_B100_n250_p$(ps[i])_d3.csv", DataFrame)
     for j in 1:n_tests
-        last_row = j==n_tests
+        show_x = j==n_tests
         title = j==1 ? L"p=%$(min(ps[i],0.99))" : ""
         ylab = i==1 ? test_labs[j] : ""
-        figsi_t[i,j] = hist(pvals, all_tests_i[j], ylab, title=title, last_row=last_row)
-        figsr_t[i,j] = hist(pvals, all_tests_r[j], ylab, title=title, last_row=last_row)
+        figsrr_t[i,j] = hist(pvals, all_tests_r[j], ylab, title=title, show_x=show_x)
+    end
+    pvals = CSV.read(dir_out*"gauss_truth_det_N1000_B100_n250_p$(ps[i])_d3.csv", DataFrame)
+    for j in 1:n_tests
+        show_x = j==n_tests
+        title = j==1 ? L"p=%$(min(ps[i],0.99))" : ""
+        ylab = i==1 ? test_labs[j] : ""
+        figsrd[i,j] = hist(pvals, all_tests_r[j], ylab, title=title, show_x=show_x)
+    end
+    pvals = CSV.read(dir_out*"gauss_truth_truth_det_N1000_B100_n250_p$(ps[i])_d3.csv", DataFrame)
+    for j in 1:n_tests
+        show_x = j==n_tests
+        title = j==1 ? L"p=%$(min(ps[i],0.99))" : ""
+        ylab = i==1 ? test_labs[j] : ""
+        figsrd_t[i,j] = hist(pvals, all_tests_r[j], ylab, title=title, show_x=show_x)
     end
 end
 
-p_title = shared_xlab("Independent comparison sets (Approx. sampling)", bottom_margin=-3mm)
+p_title = shared_xlab("Approximate sampling + Inversion kernel", bottom_margin=-3mm)
 p_xlab = shared_xlab(L"$p$-value", top_margin=-1mm)
 p_ylab = shared_ylab("Frequency", right_margin=6mm)
 l = @layout [c{0.0001w} [c{0.03h} ; grid(n_tests,n_p) ; b{0.03h}]]
-figi = plot(p_ylab, p_title, figsi..., p_xlab, layout=l, size=(450,300))
-figi_name = dir_plt * "pval_gauss_equiv_truth_indep_apx.pdf"
-savefig(figi, figi_name)
+figrr = plot(p_ylab, p_title, figsrr..., p_xlab, layout=l, size=(450,300))
+figrr_name = dir_plt * "pval_gauss_equiv_truth_reuse_apx_rand.pdf"
+savefig(figrr, figrr_name)
 
-p_title = shared_xlab("Independent comparison sets (Exact sampling)", bottom_margin=-3mm)
+p_title = shared_xlab("Exact sampling + Inversion kernel", bottom_margin=-3mm)
 p_xlab = shared_xlab(L"$p$-value", top_margin=-1mm)
 p_ylab = shared_ylab("Frequency", right_margin=6mm)
 l = @layout [c{0.0001w} [c{0.03h} ; grid(n_tests,n_p) ; b{0.03h}]]
-figi_t = plot(p_ylab, p_title, figsi_t..., p_xlab, layout=l, size=(450,300))
-figi_t_name = dir_plt * "pval_gauss_equiv_truth_indep_true.pdf"
-savefig(figi_t, figi_t_name)
+figrr_t = plot(p_ylab, p_title, figsrr_t..., p_xlab, layout=l, size=(450,300))
+figrr_t_name = dir_plt * "pval_gauss_equiv_truth_reuse_true_rand.pdf"
+savefig(figrr_t, figrr_t_name)
 
-p_title = shared_xlab("Reused comparison set (Approx. sampling)", bottom_margin=-3mm)
+p_title = shared_xlab("Approximate sampling + Deterministic inversion", bottom_margin=-3mm)
 p_xlab = shared_xlab(L"$p$-value", top_margin=-1mm)
 p_ylab = shared_ylab("Frequency", right_margin=6mm)
 l = @layout [c{0.0001w} [c{0.03h} ; grid(n_tests,n_p) ; b{0.03h}]]
-figr = plot(p_ylab, p_title, figsr..., p_xlab, layout=l, size=(450,300))
-figr_name = dir_plt * "pval_gauss_equiv_truth_reuse_apx.pdf"
-savefig(figr, figr_name)
+figrd = plot(p_ylab, p_title, figsrd..., p_xlab, layout=l, size=(450,300))
+figrd_name = dir_plt * "pval_gauss_equiv_truth_reuse_apx_det.pdf"
+savefig(figrd, figrd_name)
 
-p_title = shared_xlab("Reused comparison set (Exact sampling)", bottom_margin=-3mm)
-p_xlab = shared_xlab(L"$p$-value", top_margin=-1mm)
-p_ylab = shared_ylab("Frequency", right_margin=6mm)
-l = @layout [c{0.0001w} [c{0.03h} ; grid(n_tests,n_p) ; b{0.03h}]]
-figr_t = plot(p_ylab, p_title, figsr_t..., p_xlab, layout=l, size=(450,300))
-figr_t_name = dir_plt * "pval_gauss_equiv_truth_reuse_true.pdf"
-savefig(figr_t, figr_t_name)
+println("Created $(figrr_name), $(figrd_name), $(figrr_t_name)")
 
-println("Created $(figi_name) and $(figr_name)")
-println("Created $(figi_t_name) and $(figr_t_name)")
+
+# Synthetic experiment: bandwidth effect
+# --------------------------------------
+
+println("Creating bandwidth experiment plots")
+
+# Set up experiment parameters
+ps = GV_GAUSS_BW_p
+n_p = length(ps)
+
+ns = GV_GAUSS_BW_n
+n_n = length(ns)
+
+ds = GV_GAUSS_BW_d
+n_d = length(ds)
+
+ss = GV_GAUSS_BW_s
+n_s = length(ss)
+
+n_tests = length(crts)
+FS_s = [string(crts_lab[1],"-",ss[i]) for i in 1:n_s]
+colsDict[FS_s[1]] = "lightblue1"
+colsDict[FS_s[2]] = 5
+colsDict[FS_s[3]] = "deepskyblue3"
+colsDict[FS_s[4]] = 1
+colsDict[FS_s[5]] = "navyblue"
+SK_s = [string(crts_lab[2],"-",ss[i]) for i in 1:n_s]
+colsDict[SK_s[1]] = "lightgoldenrod1"
+colsDict[SK_s[2]] = "goldenrod1"
+colsDict[SK_s[3]] = "darkorange"
+colsDict[SK_s[4]] = "darkorange2"
+colsDict[SK_s[5]] = "orangered4"
+
+# Read experiment results
+n_tests = length(all_tests)
+means = Array{Float64}(undef, n_tests, n_n, n_p, n_d, n_s)
+sds = Array{Float64}(undef, n_tests, n_n, n_p, n_d, n_s)
+@views @inbounds @threads for s in 1:n_s
+    for i in 1:n_d
+        for j in 1:n_p
+            for k in 1:n_n
+                pvals = CSV.read(dir_out*"gauss_bw$(ss[s])_SO$(ds[i])_N1000_B100_n$(ns[k])_p$(ps[j]).csv", DataFrame)
+                compute_rej_rate(pvals, crts, means[:,k,j,i,s], sds[:,k,j,i,s])
+            end
+        end
+    end
+end
+
+# Make plots
+function plot_bandwidths(means::AbstractArray{Float64}, sds::AbstractArray{Float64},
+                         tests::AbstractVector{String}, x::AbstractVector{<:Number};
+                         title="", xlab="", ylab="", ylims=(0,1), pl_xticks=false, pl_yticks=false)
+    p = plot(xlab=xlab, ylab=ylab, xlims=(minimum(x),maximum(x)), ylims=ylims, grid=true, title=title)
+    @views @inbounds for i in 1:n_s
+        plot!(x, means[:,i], linecolor=colsDict[tests[i]], label=tests[i])
+    end
+    if !pl_xticks
+        plot!(xticks = (xticks(p)[1][1],""))
+    end
+    if !pl_yticks
+        plot!(yticks = (yticks(p)[1][1],""))
+    end
+    return p
+end
+
+# 1: FUSE
+figs = Matrix{Any}(undef, n_p, n_d)
+@views @inbounds for i in 1:n_d
+    for j in 1:n_p
+        pl_xticks = i==n_d
+        pl_yticks = j==1 || j==2
+        ylab = j==1 ? L"d=%$(ds[i])" : ""
+        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        ylims = j==1 ? (0,0.4) : (0,1)
+        figs[j,i] = plot_bandwidths(means[1,:,j,i,:], sds[1,:,j,i,:], FS_s, ns,
+                                    ylab=ylab, ylims=ylims, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
+    end
+end
+p_xlab = shared_xlab(L"n", top_margin=0mm)
+p_ylab = shared_ylab("Reject rate", right_margin=4.5mm)
+l = @layout [c{0.0001w} [a{0.015h} ; grid(n_d,n_p) ; b{0.03h}]]
+leg_fs = plot(zeros(1,n_s), showaxis=false, legend=true, label=reshape(FS_s,1,n_s), legendcolumns=n_s,
+              foreground_color_legend=nothing, color=reshape([colsDict[test] for test in FS_s],1,n_s))
+fig = plot(p_ylab, leg_fs,
+                   figs...,
+                   p_xlab, layout=l, size=(525,325))
+fig_name = dir_plt * "gauss_bw_fs.pdf"
+savefig(fig, fig_name)
+println("Created $(fig_name)")
+
+# 2: SK
+figs = Matrix{Any}(undef, n_p, n_d)
+@views @inbounds for i in 1:n_d
+    for j in 1:n_p
+        pl_xticks = i==n_d
+        pl_yticks = j==1 || j==2
+        ylab = j==1 ? L"d=%$(ds[i])" : ""
+        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        ylims = j==1 ? (0,0.4) : (0,1)
+        figs[j,i] = plot_bandwidths(means[2,:,j,i,:], sds[2,:,j,i,:], SK_s, ns,
+                                    ylab=ylab, ylims=ylims, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
+    end
+end
+p_xlab = shared_xlab(L"n", top_margin=0mm)
+p_ylab = shared_ylab("Reject rate", right_margin=4.5mm)
+l = @layout [c{0.0001w} [a{0.015h} ; grid(n_d,n_p) ; b{0.03h}]]
+leg_sk = plot(zeros(1,n_s), showaxis=false, legend=true, label=reshape(SK_s,1,n_s), legendcolumns=n_s,
+              foreground_color_legend=nothing, color=reshape([colsDict[test] for test in SK_s],1,n_s))
+fig = plot(p_ylab, leg_sk,
+                   figs...,
+                   p_xlab, layout=l, size=(525,325))
+fig_name = dir_plt * "gauss_bw_sk.pdf"
+savefig(fig, fig_name)
+println("Created $(fig_name)")
+
+
+# Synthetic experiment: random inference risks
+# --------------------------------------------
+
+ps = GV_GAUSS_RISK_p
+n_p = length(ps)
+
+ds = GV_GAUSS_RISK_d
+n_d = length(ds)
+
+test = rGV_RN_FS
+figs_RR = Matrix{Any}(undef, n_p, n_d)
+figs_ROS = Matrix{Any}(undef, n_p, n_d)
+@views @inbounds for i in 1:n_d
+    for j in 1:n_p
+        df = CSV.read(dir_out*"gauss_risks_SO$(ds[i])_N100_B10000_expB100_n250_p$(ps[j]).csv", DataFrame)
+        xticks = 0:0.2:1
+        show_x = i==n_d
+        yticks = 0:20:100
+        show_y = j==1
+        ylab = j==1 ? L"d=%$(ds[i])" : ""
+        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        figs_RR[j,i] = hist(df, test, ylab, "_RR\$", x_ticks=xticks, show_x=show_x,
+                            y_ticks=yticks, show_y=show_y, title=title, yl=100)
+        figs_ROS[j,i] = hist(df, test, ylab, "_ROS\$", x_ticks=xticks, show_x=show_x,
+                             y_ticks=yticks, show_y=show_y, title=title, yl=100)
+    end
+end
+p_xlab = shared_xlab("RR", top_margin=1mm)
+p_ylab = shared_ylab("Frequency", right_margin=5mm)
+l = @layout [c{0.0001w} grid(n_d,n_p); d{0.0001w} b{0.05h}]
+fig = plot(p_ylab, figs_RR..., ep, p_xlab, layout=l, size=(600,325))
+fig_name = dir_plt * "gauss_equiv_RR.pdf"
+savefig(fig, fig_name)
+println("Created $(fig_name)")
+p_xlab = shared_xlab("ROS", top_margin=1mm)
+l = @layout [c{0.0001w} grid(n_d,n_p); d{0.0001w} b{0.05h}]
+fig = plot(p_ylab, figs_ROS..., ep, p_xlab, layout=l, size=(600,325))
+fig_name = dir_plt * "gauss_equiv_ROS.pdf"
+savefig(fig, fig_name)
+println("Created $(fig_name)")
 
 
 # Synthetic experiment: permutation
@@ -670,14 +853,14 @@ ds = GV_GAUSS_PER_d
 n_d = length(ds)
 
 # Read experiment results
-n_tests = length(all_tests)
+n_tests = length(all_tests_r)
 means = Array{Float64}(undef, n_tests, n_n, n_s, n_d)
 sds = Array{Float64}(undef, n_tests, n_n, n_s, n_d)
 @views @inbounds @threads for i in 1:n_d
     for j in 1:n_s
         for k in 1:n_n
             pvals = CSV.read(dir_out*"gauss_perm_S$(ds[i])_N1000_B100_n$(ns[k])_s$(ss[j]).csv", DataFrame)
-            compute_rej_rate(pvals, all_tests, means[:,k,j,i], sds[:,k,j,i])
+            compute_rej_rate(pvals, all_tests_r, means[:,k,j,i], sds[:,k,j,i])
         end
     end
 end
@@ -686,12 +869,13 @@ end
 figs = Matrix{Any}(undef, n_s, n_d)
 @views @inbounds for i in 1:n_d
     for j in 1:n_s
-        xticks = i==n_d
-        yticks = j==1
+        pl_xticks = i==n_d
+        pl_yticks = j==1 || j==2
         ylab = j==1 ? L"d=%$(ds[i])" : ""
         title = i==1 ? L"s=%$(ss[j])" : ""
-        figs[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, ns, 
-                                  ylab=ylab, title=title, pl_xticks=xticks, pl_yticks=yticks)
+        ylims = j==1 ? (0,0.05) : (0,1)
+        figs[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, ns, ylab=ylab, ylims=ylims,
+                                  title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks, all_tests=all_tests_r)
     end
 end
 p_xlab = shared_xlab(L"n", top_margin=0mm)
@@ -703,99 +887,6 @@ fig = plot(p_ylab, leg,
 fig_name = dir_plt * "gauss_equiv_perm_reuse.pdf"
 savefig(fig, fig_name)
 println("Created $(fig_name)")
-
-@views @inbounds for i in 1:n_d
-    for j in 1:n_s
-        xticks = i==n_d
-        yticks = j==1
-        ylab = j==1 ? L"d=%$(ds[i])" : ""
-        title = i==1 ? L"s=%$(ss[j])" : ""
-        figs[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_i, ns, 
-                                  ylab=ylab, title=title, pl_xticks=xticks, pl_yticks=yticks)
-    end
-end
-p_xlab = shared_xlab(L"n", top_margin=0mm)
-p_ylab = shared_ylab("Reject rate", right_margin=4.5mm)
-l = @layout [c{0.0001w} [a{0.03h} ; grid(n_d,n_s); b{0.03h}]]
-fig = plot(p_ylab, leg,
-                   figs...,
-                   p_xlab, layout=l, size=(600,325))
-fig_name = dir_plt * "gauss_equiv_perm_indep.pdf"
-savefig(fig, fig_name)
-println("Created $(fig_name)")
-
-
-# Synthetic experiment: number of randomizations
-# ----------------------------------------------
-
-println("Creating number of randomizations experiment plots")
-
-# Set up experiment parameters
-ps = GV_GAUSS_RES_p
-n_p = length(ps)
-
-ns = GV_GAUSS_RES_n
-n_n = length(ns)
-
-Bs = GV_GAUSS_RES_B
-n_B = length(Bs)
-
-p0_lims = (0, 0.05)
-p099_lims = (0, 1)
-
-# Read experiment results
-n_tests = length(all_tests)
-means = Array{Float64}(undef, n_tests, n_B, n_n, n_p)
-sds = Array{Float64}(undef, n_tests, n_B, n_n, n_p)
-@views @inbounds @threads for i in 1:n_p
-    for j in 1:n_n
-        for k in 1:n_B
-            p = ps[i]
-            n = ns[j]
-            B = Bs[k]
-            pvals = CSV.read(dir_out*"gauss_resamples_SO3_N1000_n$(n)_p$(p)_B$(B).csv", DataFrame)
-            compute_rej_rate(pvals, all_tests, means[:,k,j,i], sds[:,k,j,i])
-        end
-    end
-end
-
-# Make plots
-figsi = Matrix{Any}(undef, n_n, n_p)
-figsr = Matrix{Any}(undef, n_n, n_p)
-@views @inbounds for i in 1:n_p
-    for j in 1:n_n
-        title = i==1 ? L"$n=%$(ns[j])$" : ""
-        ylab = j==1 ? L"$p=%$(ps[i])$" : ""
-        pl_yticks = j==1
-        ylims = i==1 ? p0_lims : p099_lims
-        pl_xticks = i==2
-        figsi[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_i, Bs, ylims=ylims,
-                                   ylab=ylab, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks, xrotation=30)
-        figsr[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, Bs, ylims=ylims,
-                                   ylab=ylab, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks, xrotation=30)
-    end
-end
-
-p_xlab = shared_xlab(L"B", top_margin=1mm)
-p_title = shared_xlab("Independent comparison sets", top_margin=1mm, bottom_margin=-3mm)
-p_ylab = shared_ylab("Reject rate", right_margin=4.5mm)
-l = @layout [c{0.0001w} [a{0.05h} ; d{0.01h} ; grid(n_p,n_n) ; b{0.05h}]]
-figi = plot(p_ylab, leg, p_title,
-                   figsi...,
-                   p_xlab, layout=l, size=(600,275))
-figi_name = dir_plt * "gauss_equiv_resamples_indep.pdf"
-savefig(figi, figi_name)
-
-p_xlab = shared_xlab(L"B", top_margin=1mm)
-p_title = shared_xlab("Reused comparison set", top_margin=1mm, bottom_margin=-3mm)
-p_ylab = shared_ylab("Reject rate", right_margin=4.5mm)
-l = @layout [c{0.0001w} [a{0.05h} ; d{0.01h} ; grid(n_p,n_n) ; b{0.05h}]]
-figr = plot(p_ylab, leg, p_title,
-                   figsr...,
-                   p_xlab, layout=l, size=(600,275))
-figr_name = dir_plt * "gauss_equiv_resamples_reuse.pdf"
-savefig(figr, figr_name)
-println("Created $(figi_name) and $(figr_name)")
 
 
 # Synthetic experiment: non-equivariance in mean
@@ -814,20 +905,19 @@ ns = GV_GAUSS_SEN_n
 n_n = length(ns)
 
 # Read experiment results
-n_tests = length(all_tests)
+n_tests = length(all_tests_r)
 means = Array{Float64}(undef, n_tests, n_n, n_s, n_p)
 sds = Array{Float64}(undef, n_tests, n_n, n_s, n_p)
 @views @inbounds @threads for i in 1:n_p
     for j in 1:n_s
         for k in 1:n_n
             pvals = CSV.read(dir_out*"gauss_sens_SO3_N1000_B100_p$(ps[i])_s$(ss[j])_n$(ns[k]).csv", DataFrame)
-            compute_rej_rate(pvals, all_tests, means[:,k,j,i], sds[:,k,j,i])
+            compute_rej_rate(pvals, all_tests_r, means[:,k,j,i], sds[:,k,j,i])
         end
     end
 end
 
 # Make plots
-figsi = Matrix{Any}(undef, n_s, n_p)
 figsr = Matrix{Any}(undef, n_s, n_p)
 @views @inbounds for i in 1:n_p
     for j in 1:n_s
@@ -835,22 +925,10 @@ figsr = Matrix{Any}(undef, n_s, n_p)
         ylab = j==1 ? L"$p=%$(round(ps[i]/(2*π),digits=3))$" : ""
         pl_yticks = j==1
         pl_xticks = i==4
-        figsi[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_i, ns,
-                                   ylab=ylab, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
-        figsr[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, ns,
-                                   ylab=ylab, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
+        figsr[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, ns, ylab=ylab,
+                                   title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks, all_tests=all_tests_r)
     end
 end
-
-p_xlab = shared_xlab(L"B", top_margin=1mm)
-p_ylab = shared_ylab("Reject rate", right_margin=4.5mm)
-l = @layout [c{0.0001w} [a{0.01h} ; grid(n_p,n_s) ; b{0.05h}]]
-figi = plot(p_ylab, leg,
-                   figsi...,
-                   p_xlab, layout=l, size=(600,425))
-figi_name = dir_plt * "gauss_equiv_sensitivity_indep.pdf"
-savefig(figi, figi_name)
-
 p_xlab = shared_xlab(L"B", top_margin=1mm)
 p_ylab = shared_ylab("Reject rate", right_margin=4.5mm)
 l = @layout [c{0.0001w} [a{0.01h} ; grid(n_p,n_s) ; b{0.05h}]]
@@ -859,7 +937,7 @@ figr = plot(p_ylab, leg,
                    p_xlab, layout=l, size=(600,425))
 figr_name = dir_plt * "gauss_equiv_sensitivity_reuse.pdf"
 savefig(figr, figr_name)
-println("Created $(figi_name) and $(figr_name)")
+println("Created $(figr_name)")
 
 
 # MNIST experiment
@@ -888,23 +966,13 @@ ps = Matrix{Any}(undef, 2, 2)
         title = i==1 ? (j==1 ? "Without DA" : "With DA") : ""
         
         mn = mean.(eachcol(df[:,Regex("reuse_.*_FUSE_p\$")] .< α))
-        ps[j,i] = plot(x, mn, linecolor=colsDict[GV_FUSE], linealpha=0.7, ylab=ylab, title=title, label="R-"*GV_FUSE,
+        ps[j,i] = plot(x, mn, linecolor=colsDict[GV_FUSE], linealpha=0.7, ylab=ylab, title=title, label=GV_FUSE,
                        xlims=(minimum(x),maximum(x)), ylims=(0,1), grid=true, legend=legend)
-        sd = sqrt.(mn .* (1 .- mn) / n)
-        plot!(x, max.(0,mn.-sd), fillrange=min.(1,mn.+sd), label=:none, fillalpha=0.2, linealpha=0, fillcolor=colsDict[GV_FUSE])
-        
-        mn = mean.(eachcol(df[:,Regex("indep_.*_FUSE_p\$")] .< α))
-        plot!(x, mn, linecolor=colsDict[GV_FUSE], linealpha=0.7, linestyle=:dot, label="I-"*GV_FUSE)
         sd = sqrt.(mn .* (1 .- mn) / n)
         plot!(x, max.(0,mn.-sd), fillrange=min.(1,mn.+sd), label=:none, fillalpha=0.2, linealpha=0, fillcolor=colsDict[GV_FUSE])
 
         mn = mean.(eachcol(df[:,Regex("reuse_.*_SK_p\$")] .< α))
-        plot!(x, mn, linecolor=colsDict[GV_SK], linealpha=0.7, label="R-"*GV_SK)
-        sd = sqrt.(mn .* (1 .- mn) / n)
-        plot!(x, max.(0,mn.-sd), fillrange=min.(1,mn.+sd), label=:none, fillalpha=0.2, linealpha=0, fillcolor=colsDict[GV_SK])
-        
-        mn = mean.(eachcol(df[:,Regex("indep_.*_SK_p\$")] .< α))
-        plot!(x, mn, linecolor=colsDict[GV_SK], linealpha=0.7, linestyle=:dot, label="I-"*GV_SK)
+        plot!(x, mn, linecolor=colsDict[GV_SK], linealpha=0.7, label=GV_SK)
         sd = sqrt.(mn .* (1 .- mn) / n)
         plot!(x, max.(0,mn.-sd), fillrange=min.(1,mn.+sd), label=:none, fillalpha=0.2, linealpha=0, fillcolor=colsDict[GV_SK])
         
@@ -922,66 +990,6 @@ l = @layout [c{0.0001w} grid(2,2) ; e{0.0001w,0.01h} b{0.01h}]
 fig = plot(p_ylab, ps...,
            ep, p_xlab, layout=l, size=(350,250))
 fig_name = dir_plt * "MNIST.pdf"
-savefig(fig, fig_name)
-println("Created $(fig_name)")
-
-
-# Invariance experiment
-# ---------------------
-
-println("Creating invariance plots")
-
-# Set up experiment parameters
-ps = GV_INV_p
-n_p = length(ps)
-title_labs = [L"p=\pi/2",L"p=\pi",L"p=3\pi/4",L"p=2\pi"]
-
-ns = GV_INV_n
-n_n = length(ns)
-
-# Read experiment results
-n_tests = length(all_tests)
-means = Array{Float64}(undef, n_tests, n_n, n_p)
-sds = Array{Float64}(undef, n_tests, n_n, n_p)
-@views @inbounds @threads for i in 1:n_p
-    for j in 1:n_n
-        pvals = CSV.read(dir_out*"invariance_N1000_n$(ns[j])_p$(ps[i])_B100.csv", DataFrame)
-        compute_rej_rate(pvals, all_tests, means[:,j,i], sds[:,j,i])
-    end
-end
-
-# Make plots
-figs = Vector{Any}(undef, n_p)
-@views @inbounds for i in 1:n_p
-    yticks = i==1
-    figs[i] = plot_rej_rate(means[:,:,i], sds[:,:,i], all_tests, ns, title=title_labs[i], pl_xticks=true, pl_yticks=yticks)
-end
-p_xlab = shared_xlab(L"n", top_margin=2mm)
-p_ylab = shared_ylab("Reject rate", right_margin=4.5mm)
-l = @layout [c{0.0001w} [a{0.1h} ; grid(1,n_p) ; b{0.05h}]]
-fig = plot(p_ylab, leg, figs..., p_xlab, layout=l, size=(600,200))
-fig_name = dir_plt * "invariance.pdf"
-savefig(fig, fig_name)
-println("Created $(fig_name)")
-
-# p-value plots
-n_tests = length(test_labs)
-figs = Matrix{Any}(undef, n_p, n_tests)
-@views @inbounds @threads for i in 1:n_p
-    pvals = CSV.read(dir_out*"invariance_N1000_n100_p$(ps[i])_B100.csv", DataFrame)
-    for j in 1:n_tests
-        last_row = j==n_tests
-        title = j==1 ? title_labs[i] : ""
-        ylab = i==1 ? test_labs[j] : ""
-        figs[i,j] = hist(pvals, test_labs[j], ylab, title=title, last_row=last_row)
-    end
-end
-ep = shared_xlab("")
-p_xlab = shared_xlab(L"$p$-value", top_margin=0mm)
-p_ylab = shared_ylab("Frequency", right_margin=6mm)
-l = @layout [c{0.0001w} [c{0.03h} ; grid(n_tests,n_p) ; b{0.03h}]]
-fig = plot(p_ylab, ep, figs..., p_xlab, layout=l, size=(450,350))
-fig_name = dir_plt * "pval_invariance.pdf"
 savefig(fig, fig_name)
 println("Created $(fig_name)")
 

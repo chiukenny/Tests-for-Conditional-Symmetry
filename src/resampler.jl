@@ -24,7 +24,7 @@ function estimate_pvalue(test::AbstractTest, test_stat::Float64, same_ref::Bool)
     bvals = Vector{Bool}(undef, B)
     @inbounds @threads for b in eachindex(bvals)
         bdata = resample(RS)
-        bvals[b] = (same_ref ? null_test_statistic(test,bdata) : test_statistic(test,bdata)) > test_stat
+        bvals[b] = (same_ref ? null_test_statistic(test,bdata) : test_statistic(test,bdata)) >= test_stat
     end
     return (1+sum(bvals)) / (1+B)
 end
@@ -100,9 +100,10 @@ mutable struct EquivariantResampler <: AbstractResampler
     B::UInt16   # Number of resamples
     G::Group    # Group
     # Internal use
-    data::Data  # Source data
-    function EquivariantResampler(B::Integer, G::Group; data=Data(0))
-        return new(B, G, data)
+    data::Data      # Source data
+    scale::Float64  # Kernel bandwidth parameter (for experiment only)
+    function EquivariantResampler(B::Integer, G::Group; data=Data(0), scale=1.)
+        return new(B, G, data, scale)
     end
 end
 
@@ -112,7 +113,7 @@ function initialize(RS::EquivariantResampler, data::Data)
     
     # Precompute conditional probabilities
     initialize(data, RS.G, :M)
-    initialize(data, RS.G, :probs)
+    initialize(data, RS.G, :probs, RS.scale)
     
     # Precompute the G and tY distributions
     initialize(data, RS.G, :g)
