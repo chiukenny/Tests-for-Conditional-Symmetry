@@ -424,10 +424,10 @@ figs = Matrix{Any}(undef, n_p, n_d)
         pl_xticks = i==n_d
         pl_yticks = j==1 || j==2
         ylab = j==1 ? L"d=%$(ds[i])" : ""
-        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        title = i==1 ? L"c=%$(min(ps[j],0.99))" : ""
         ylims = j==1 ? (0,0.05) : (0,1)
         figs[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, ns, ylab=ylab, ylims=ylims,
-                                  title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks, all_tests=all_tests_r)
+                                  title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
     end
 end
 p_xlab = shared_xlab(L"n", top_margin=0mm)
@@ -445,7 +445,7 @@ println("Created $(fig_name)")
         pl_xticks = i==n_d
         pl_yticks = j==1 || j==2
         ylab = j==1 ? L"d=%$(ds[i])" : ""
-        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        title = i==1 ? L"c=%$(min(ps[j],0.99))" : ""
         ylims = j==1 ? (0,0.05) : (0,1)
         figs[j,i] = plot_rej_rate_all(means[:,:,j,i], sds[:,:,j,i], all_tests, ns,
                                       ylab=ylab, ylims=ylims, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
@@ -497,9 +497,9 @@ figs = Matrix{Any}(undef, n_p, n_d)
         pl_xticks = i==n_d
         pl_yticks = j==1
         ylab = j==1 ? L"d=%$(ds[i])" : ""
-        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        title = i==1 ? L"c=%$(min(ps[j],0.99))" : ""
         figs[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, ns, ylab=ylab,
-                                  title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks, all_tests=all_tests_r)
+                                  title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
     end
 end
 p_xlab = shared_xlab(L"n", top_margin=0mm)
@@ -577,7 +577,7 @@ figsrr = Matrix{Any}(undef, n_p, n_d)
         pl_xticks = i==n_d
         pl_yticks = j==1 || j==2
         ylab = j==1 ? L"d=%$(ds[i])" : ""
-        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        title = i==1 ? L"c=%$(min(ps[j],0.99))" : ""
         ylims = j==1 ? (0,0.08) : (0,1)
         figsrr[j,i] = plot_comparison(means[:,:,j,i,:,1], sds[:,:,j,i,:,1], all_tests_r, ns,
                                       ylab=ylab, ylims=ylims, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
@@ -600,7 +600,7 @@ figsrd = Matrix{Any}(undef, n_p, n_d)
         pl_xticks = i==n_d
         pl_yticks = j==1 || j==2
         ylab = j==1 ? L"d=%$(ds[i])" : ""
-        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        title = i==1 ? L"c=%$(min(ps[j],0.99))" : ""
         ylims = j==1 ? (0,0.08) : (0,1)
         figsrd[j,i] = plot_comparison(means[:,:,j,i,1,:], sds[:,:,j,i,1,:], all_tests_r, ns,
                                       ylab=ylab, ylims=ylims, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
@@ -626,28 +626,28 @@ figsrd_t = Matrix{Any}(undef, n_p, n_tests)
     pvals = CSV.read(dir_out*"gauss_truth_rand_N1000_B100_n250_p$(ps[i])_d3.csv", DataFrame)
     for j in 1:n_tests
         show_x = j==n_tests
-        title = j==1 ? L"p=%$(min(ps[i],0.99))" : ""
+        title = j==1 ? L"c=%$(min(ps[i],0.99))" : ""
         ylab = i==1 ? test_labs[j] : ""
         figsrr[i,j] = hist(pvals, all_tests_r[j], ylab, title=title, show_x=show_x)
     end
     pvals = CSV.read(dir_out*"gauss_truth_truth_rand_N1000_B100_n250_p$(ps[i])_d3.csv", DataFrame)
     for j in 1:n_tests
         show_x = j==n_tests
-        title = j==1 ? L"p=%$(min(ps[i],0.99))" : ""
+        title = j==1 ? L"c=%$(min(ps[i],0.99))" : ""
         ylab = i==1 ? test_labs[j] : ""
         figsrr_t[i,j] = hist(pvals, all_tests_r[j], ylab, title=title, show_x=show_x)
     end
     pvals = CSV.read(dir_out*"gauss_truth_det_N1000_B100_n250_p$(ps[i])_d3.csv", DataFrame)
     for j in 1:n_tests
         show_x = j==n_tests
-        title = j==1 ? L"p=%$(min(ps[i],0.99))" : ""
+        title = j==1 ? L"c=%$(min(ps[i],0.99))" : ""
         ylab = i==1 ? test_labs[j] : ""
         figsrd[i,j] = hist(pvals, all_tests_r[j], ylab, title=title, show_x=show_x)
     end
     pvals = CSV.read(dir_out*"gauss_truth_truth_det_N1000_B100_n250_p$(ps[i])_d3.csv", DataFrame)
     for j in 1:n_tests
         show_x = j==n_tests
-        title = j==1 ? L"p=%$(min(ps[i],0.99))" : ""
+        title = j==1 ? L"c=%$(min(ps[i],0.99))" : ""
         ylab = i==1 ? test_labs[j] : ""
         figsrd_t[i,j] = hist(pvals, all_tests_r[j], ylab, title=title, show_x=show_x)
     end
@@ -751,7 +751,7 @@ figs = Matrix{Any}(undef, n_p, n_d)
         pl_xticks = i==n_d
         pl_yticks = j==1 || j==2
         ylab = j==1 ? L"d=%$(ds[i])" : ""
-        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        title = i==1 ? L"c=%$(min(ps[j],0.99))" : ""
         ylims = j==1 ? (0,0.4) : (0,1)
         figs[j,i] = plot_bandwidths(means[1,:,j,i,:], sds[1,:,j,i,:], FS_s, ns,
                                     ylab=ylab, ylims=ylims, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
@@ -776,7 +776,7 @@ figs = Matrix{Any}(undef, n_p, n_d)
         pl_xticks = i==n_d
         pl_yticks = j==1 || j==2
         ylab = j==1 ? L"d=%$(ds[i])" : ""
-        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        title = i==1 ? L"c=%$(min(ps[j],0.99))" : ""
         ylims = j==1 ? (0,0.4) : (0,1)
         figs[j,i] = plot_bandwidths(means[2,:,j,i,:], sds[2,:,j,i,:], SK_s, ns,
                                     ylab=ylab, ylims=ylims, title=title, pl_xticks=pl_xticks, pl_yticks=pl_yticks)
@@ -815,7 +815,7 @@ figs_ROS = Matrix{Any}(undef, n_p, n_d)
         yticks = 0:20:100
         show_y = j==1
         ylab = j==1 ? L"d=%$(ds[i])" : ""
-        title = i==1 ? L"p=%$(min(ps[j],0.99))" : ""
+        title = i==1 ? L"c=%$(min(ps[j],0.99))" : ""
         figs_RR[j,i] = hist(df, test, ylab, "_RR\$", x_ticks=xticks, show_x=show_x,
                             y_ticks=yticks, show_y=show_y, title=title, yl=100)
         figs_ROS[j,i] = hist(df, test, ylab, "_ROS\$", x_ticks=xticks, show_x=show_x,
@@ -922,7 +922,7 @@ figsr = Matrix{Any}(undef, n_s, n_p)
 @views @inbounds for i in 1:n_p
     for j in 1:n_s
         title = i==1 ? L"$s=%$(ss[j])$" : ""
-        ylab = j==1 ? L"$p=%$(round(ps[i]/(2*π),digits=3))$" : ""
+        ylab = j==1 ? L"$q=%$(round(ps[i]/(2*π),digits=3))$" : ""
         pl_yticks = j==1
         pl_xticks = i==4
         figsr[j,i] = plot_rej_rate(means[:,:,j,i], sds[:,:,j,i], all_tests_r, ns, ylab=ylab,

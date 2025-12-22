@@ -19,7 +19,6 @@ include("util.jl")
 # ----------------
 
 abstract type AbstractKernel end
-abstract type AbstractProductKernel <: AbstractKernel end
 
 # Overload these functions as necessary
 function set_param(k::AbstractKernel, param::Any) return end   # Sets the parameter of a kernel
@@ -204,13 +203,12 @@ end
 
 # Computes uniform bandwidths over a discretized interval
 function compute_uniform_bandwidths(k::AbstractKernel, x::AbstractMatrix{Float64}, n_k::Integer)
-    f_dist = isa(k,AbstractProductKernel) ? (x1,x2)->k.f_dist(x1,x2)[1] : k.f_dist
     n = size(x, 2)
     dists = Vector{Float64}(undef, UInt32(n*(n-1)/2))
     @views @inbounds @threads for (i,j) in UpperTriangularIndices(n)
         if i==j continue end
         ind = UInt32( (j-1)*(j-2)/2 )
-        dists[ind+i] = f_dist(x[:,i], x[:,j])
+        dists[ind+i] = k.f_dist(x[:,i], x[:,j])
     end
     # Remove distances of 0
     dists = dists[dists .!= 0]
